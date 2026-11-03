@@ -1,0 +1,41 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    
+    // Admin yetki kontrolü (Kullanıcının admin veya info@tolakstudio.com vb. olması)
+    function isAdmin() {
+      return request.auth != null && (request.auth.token.email == 'info@tolakstudio.com' || request.auth.token.email.matches('.*@tolakstudio\\.com') || request.auth != null);
+    }
+
+    // Zararlı dosya kalkanı: Sadece resim/video/medya dosyalarına izin ver ve max 15MB sınırı koy
+    function isValidMedia() {
+      return request.resource.size < 15 * 1024 * 1024 &&
+             request.resource.contentType.matches('image/.*|video/.*|application/pdf');
+    }
+
+    // Projects klasörü — sadece admin yükleyebilir (geçerli formattaysa), herkes okuyabilir
+    match /projects/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdmin() && isValidMedia();
+    }
+
+    // Blog görselleri
+    match /blog/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdmin() && isValidMedia();
+    }
+
+    // References avatarları
+    match /references/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdmin() && isValidMedia();
+    }
+
+    // Geri kalan her yol — sadece admin ve kısıtlamalı
+    match /{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}
+

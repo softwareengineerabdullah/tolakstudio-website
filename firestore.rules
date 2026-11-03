@@ -1,0 +1,99 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ─── Admin Kontrol Kalkanı ────────────────────────────────────────────────
+    // Sadece yetkilendirilmiş Firebase Auth kullanıcıları yazma/silme yapabilir.
+    function isAdmin() {
+      return request.auth != null;
+    }
+
+    // ─── Gelen Veri Doğrulama (Spam & Payload Koruması) ────────────────────────
+    function isValidMessage() {
+      let data = request.resource.data;
+      return data.keys().hasAll(['name', 'email', 'subject', 'message']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             data.email is string && data.email.size() > 5 && data.email.size() <= 150 &&
+             data.subject is string && data.subject.size() <= 200 &&
+             data.message is string && data.message.size() > 0 && data.message.size() <= 5000;
+    }
+
+    function isValidCookieConsent() {
+      return request.resource.data.keys().hasAny(['sessionId', 'accepted', 'acceptedCategories', 'userAgent', 'createdAt']);
+    }
+
+
+    // ─── site_settings ────────────────────────────────────────────────────────
+    match /site_settings/{docId} {
+      allow read: if true;
+      allow write, update, delete: if isAdmin();
+    }
+
+    // ─── projects ─────────────────────────────────────────────────────────────
+    match /projects/{docId} {
+      allow read: if true;
+      allow write, update, delete: if isAdmin();
+    }
+
+    // ─── services ─────────────────────────────────────────────────────────────
+    match /services/{docId} {
+      allow read: if true;
+      allow write, update, delete: if isAdmin();
+    }
+
+    // ─── packages ─────────────────────────────────────────────────────────────
+    match /packages/{docId} {
+      allow read: if true;
+      allow write, update, delete: if isAdmin();
+    }
+
+    // ─── team ─────────────────────────────────────────────────────────────────
+    match /team/{docId} {
+      allow read: if true;
+      allow write, update, delete: if isAdmin();
+    }
+
+    function isValidReference() {
+      let data = request.resource.data;
+      return data.keys().hasAll(['name', 'company', 'comment', 'rating', 'approved', 'order']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             data.company is string && data.company.size() <= 150 &&
+             data.comment is string && data.comment.size() > 0 && data.comment.size() <= 2000 &&
+             data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+             data.approved == false;
+    }
+
+    // ─── references ───────────────────────────────────────────────────────────
+    match /references/{docId} {
+      allow read: if true;
+      allow create: if isAdmin() || isValidReference();
+      allow write, update, delete: if isAdmin();
+    }
+
+
+    // ─── blog_posts ───────────────────────────────────────────────────────────
+    match /blog_posts/{docId} {
+      allow read: if true;
+      allow write, update, delete: if isAdmin();
+    }
+
+    // ─── messages (İletişim Formu Güvenlik Duvarı) ─────────────────────────────
+    // Dışarıdan sadece katı kuralları geçen formlar eklenebilir. Sadece Admin okuyabilir.
+    match /messages/{docId} {
+      allow create: if isValidMessage();
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ─── cookie_consents ──────────────────────────────────────────────────────
+    match /cookie_consents/{sessionId} {
+      allow create: if isValidCookieConsent();
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ─── Diğer tüm koleksiyonlar (Varsayılan Kilitleme) ───────────────────────
+    match /{document=**} {
+      allow read, write: if isAdmin();
+    }
+  }
+}
+
